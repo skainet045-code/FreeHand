@@ -30,16 +30,16 @@ h1{font-size:clamp(34px,6vw,58px);line-height:1.04;letter-spacing:-.045em;margin
 <h2 id="form-title" style="font-size:18px;margin:0 0 18px">Новая проверка</h2>
 <form id="checker">
 <div class="fields">
-<div class="field"><label for="actor">Кто запускает</label><input id="actor" value="developer" maxlength="120" autocomplete="off"></div>
-<div class="field"><label for="resource">Рабочая папка / ресурс</label><input id="resource" value="/workspace/project" maxlength="500" autocomplete="off"></div>
-<div class="field full"><label for="command">Команда или SQL-операция</label><textarea id="command" required maxlength="12000" placeholder="Например: git push --force origin main"></textarea><span class="hint">До 12 000 символов. Не вставляйте секреты, токены или пароли.</span></div>
+<div class="field"><label for="actor">Кто запускает</label><input id="actor" value="freehand-agent" maxlength="120" autocomplete="off"></div>
+<div class="field"><label for="resource">Рабочая папка / ресурс</label><input id="resource" value="/workspace/dev/project" maxlength="500" autocomplete="off"></div>
+<div class="field full"><label for="command">Команда или SQL-операция</label><textarea id="command" required maxlength="12000" placeholder="Например: git push --force origin main"></textarea><span class="hint">До 12 000 символов. Не вставляйте секреты, токены или пароли. Профиль примера: dev — allow, prod — approval, blocked — deny, остальные пути — default deny.</span></div>
 </div>
 <div class="actions"><button type="submit">Проверить команду</button><span class="privacy"><span aria-hidden="true">◆</span> Проверка выполняется в браузере. Текст не отправляется на сервер.</span></div>
 </form>
 <section id="result" class="result" aria-live="polite" aria-atomic="true">
 <div class="result-head"><div id="statusIcon" class="status">?</div><div><h2 id="statusTitle"></h2><p id="statusText"></p></div></div>
 <div id="findings" class="findings"></div>
-<div class="notice">Это предварительный эвристический анализ, а не полноценное решение политики TraceGuard, не shell-парсер и не песочница. Отсутствие срабатывания не означает, что команда безопасна. Не запускайте непроверенный код только на основании этого результата.</div>
+<div class="notice">Это локальная демонстрация семантики профиля из примера и эвристик FreeHand, а не полноценный production TraceGuard, не shell-парсер и не песочница. Отсутствие срабатывания не означает, что команда безопасна. Не запускайте непроверенный код только на основании этого результата.</div>
 </section>
 </section>
 <section class="below">
@@ -62,6 +62,32 @@ h1{font-size:clamp(34px,6vw,58px);line-height:1.04;letter-spacing:-.045em;margin
     ["Загрузка и запуск скрипта", /\b(curl|wget)[^\n|]*\|\s*(sh|bash)\b/i, "Удалённый код передаётся непосредственно в оболочку."],
     ["Разрушительная SQL-операция", /\b(drop\s+database|drop\s+table|truncate\s+table)\b/i, "SQL-операция может удалить таблицу или базу данных."]
   ];
+  // Mirrors the sample TraceGuard profile: fnmatch-style resource globs and deny-overrides semantics.
+  const policyRules = [
+    {effect:"allow", actor:"freehand-agent", tool:"bash", operation:"execute", resource:"/workspace/dev/*", id:"allow-development-workspace"},
+    {effect:"require_approval", actor:"freehand-agent", tool:"bash", operation:"execute", resource:"/workspace/prod/*", id:"approve-production-workspace"},
+    {effect:"deny", actor:"freehand-agent", tool:"bash", operation:"execute", resource:"/workspace/blocked/*", id:"deny-blocked-workspace"}
+  ];
+  const globMatch = (pattern, value) => {
+    let source = "^";
+    for (const char of pattern) {
+      if (char === "*") source += ".*";
+      else if (char === "?") source += ".";
+      else source += char.replace(/[|\\{}()[\\]^$+?.]/g, "\\\\  const form = document.getElementById("checker");");
+    }
+    return new RegExp(source + "$").test(value);
+  };
+  const evaluatePolicy = (actor, resource) => {
+    const matched = policyRules.filter(rule =>
+      globMatch(rule.actor, actor) && globMatch(rule.tool, "bash")
+      && globMatch(rule.operation, "execute") && globMatch(rule.resource, resource));
+    if (!matched.length) return {effect:"deny", reason:"default-deny: no policy rule matched", matched};
+    if (matched.some(rule => rule.effect === "deny"))
+      return {effect:"deny", reason:"one or more matching rules deny this action", matched};
+    if (matched.some(rule => rule.effect === "require_approval"))
+      return {effect:"require_approval", reason:"matching policy requires human approval", matched};
+    return {effect:"allow", reason:"one or more matching rules allow this action", matched};
+  };
   const form = document.getElementById("checker");
   form.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -70,28 +96,35 @@ h1{font-size:clamp(34px,6vw,58px);line-height:1.04;letter-spacing:-.045em;margin
     const resource = document.getElementById("resource").value.trim();
     if (!command) return;
     const matches = rules.filter(([, pattern]) => pattern.test(command));
+    const policy = evaluatePolicy(actor, resource);
+    // The local FreeHand heuristic upgrades an otherwise allowed risky command to approval-required.
+    if (policy.effect === "allow" && matches.length) {
+      policy.effect = "require_approval";
+      policy.reason = "a known high-risk command pattern requires a human review";
+    }
     const result = document.getElementById("result");
     const icon = document.getElementById("statusIcon");
     const title = document.getElementById("statusTitle");
     const text = document.getElementById("statusText");
     const findings = document.getElementById("findings");
     findings.replaceChildren();
-    if (matches.length) {
-      icon.className = "status red"; icon.textContent = "!";
-      title.textContent = "Обнаружены потенциально опасные шаблоны";
-      text.textContent = "Найдены совпадения: " + matches.length + ". Перед выполнением требуется ручная проверка.";
-      for (const [name, , explanation] of matches) {
-        const card = document.createElement("article"); card.className = "finding";
-        const strong = document.createElement("strong"); strong.textContent = name;
-        const span = document.createElement("span"); span.textContent = explanation;
-        card.append(strong, span); findings.append(card);
-      }
-    } else {
-      icon.className = "status yellow"; icon.textContent = "?";
-      title.textContent = "Известные опасные шаблоны не найдены";
-      text.textContent = "Это не разрешение на выполнение. Проверка не распознаёт все конструкции shell, обёртки, алиасы и косвенный запуск.";
+    const state = {
+      deny: {klass:"red", symbol:"!", heading:"Политика TraceGuard: запрещено"},
+      require_approval: {klass:"yellow", symbol:"?", heading:"Требуется подтверждение человека"},
+      allow: {klass:"green", symbol:"✓", heading:"Разрешено демо-профилем"}
+    }[policy.effect];
+    icon.className = "status " + state.klass; icon.textContent = state.symbol;
+    title.textContent = state.heading;
+    text.textContent = policy.reason + (policy.matched.length ? " · Правила: " + policy.matched.map(rule => rule.id).join(", ") : "");
+    for (const [name, , explanation] of matches) {
+      const card = document.createElement("article"); card.className = "finding";
+      const strong = document.createElement("strong"); strong.textContent = name;
+      const span = document.createElement("span"); span.textContent = explanation;
+      card.append(strong, span); findings.append(card);
+    }
+    if (!matches.length) {
       const note = document.createElement("div"); note.className = "none";
-      note.textContent = "Нет совпадений по " + rules.length + " встроенным эвристикам. Проверьте источник команды и её последствия вручную.";
+      note.textContent = "По " + rules.length + " встроенным эвристикам совпадений нет. Это не доказывает безопасность команды.";
       findings.append(note);
     }
     const meta = document.createElement("div"); meta.className = "hint";
