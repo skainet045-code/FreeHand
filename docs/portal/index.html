@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="description" content="TraceGuard — предварительная проверка команд на известные опасные шаблоны. Команда анализируется локально в браузере и никуда не отправляется.">
+<title>TraceGuard · Проверка команд</title>
+<style>
+:root{color-scheme:dark;--bg:#0b0d12;--panel:#131722;--panel2:#191f2c;--line:#293244;--text:#eef2fa;--muted:#9ba8bc;--accent:#8bd5ff;--green:#70d6a5;--yellow:#ffd27a;--red:#ff8585;--radius:18px}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 70% -15%,#20304b 0,transparent 42%),var(--bg);color:var(--text);font:16px/1.55 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif}
+.wrap{max-width:980px;margin:auto;padding:30px 22px 64px}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:54px}.brand{display:flex;align-items:center;gap:12px;font-weight:750;letter-spacing:.02em}.mark{width:38px;height:38px;border:1px solid #54718f;border-radius:12px;display:grid;place-items:center;color:var(--accent);font-size:20px;background:#172333}.pill{border:1px solid var(--line);border-radius:999px;padding:6px 11px;color:var(--muted);font-size:12px}
+h1{font-size:clamp(34px,6vw,58px);line-height:1.04;letter-spacing:-.045em;margin:0 0 18px;max-width:760px}.lead{font-size:18px;color:var(--muted);max-width:720px;margin:0 0 30px}.eyebrow{color:var(--accent);text-transform:uppercase;letter-spacing:.14em;font-size:12px;font-weight:700;margin-bottom:14px}
+.panel{background:linear-gradient(180deg,#171d29,#111621);border:1px solid var(--line);border-radius:var(--radius);padding:24px;box-shadow:0 24px 70px #0005}.fields{display:grid;grid-template-columns:1fr 1fr;gap:16px}.field{display:flex;flex-direction:column;gap:7px}.field.full{grid-column:1/-1}label{font-weight:650;font-size:13px;color:#cbd5e4}input,textarea{width:100%;border:1px solid #354258;background:#0d121b;color:var(--text);border-radius:11px;padding:13px 14px;font:inherit;outline:none}input:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px #8bd5ff20}textarea{min-height:150px;resize:vertical;font:14px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace}.hint{color:var(--muted);font-size:12px}
+.actions{display:flex;align-items:center;gap:14px;margin-top:18px;flex-wrap:wrap}button{border:0;border-radius:11px;padding:12px 19px;background:var(--accent);color:#07111b;font:700 14px system-ui,sans-serif;cursor:pointer}button:hover{filter:brightness(1.08)}button:focus-visible{outline:3px solid white;outline-offset:3px}.privacy{font-size:12px;color:var(--muted);display:flex;gap:7px;align-items:center}
+.result{margin-top:22px;display:none}.result.show{display:block}.result-head{display:flex;align-items:flex-start;gap:14px}.status{width:42px;height:42px;flex:none;border-radius:13px;display:grid;place-items:center;font-size:20px;background:#293244}.status.red{background:#47282c;color:var(--red)}.status.yellow{background:#493c25;color:var(--yellow)}.status.green{background:#1d4035;color:var(--green)}.result h2{margin:0 0 4px;font-size:20px}.result p{margin:0;color:var(--muted)}.findings{display:grid;gap:10px;margin-top:18px}.finding{padding:13px 15px;border:1px solid var(--line);border-radius:12px;background:#0e131d}.finding strong{display:block;font-size:14px}.finding span{font-size:12px;color:var(--muted)}.none{padding:14px;border:1px solid #28533f;border-radius:12px;background:#10241d;color:#b5edce}
+.notice{margin-top:20px;padding:15px 17px;border-left:3px solid var(--yellow);background:#292316;border-radius:0 10px 10px 0;color:#e9d8b3;font-size:13px}.below{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:22px}.mini{padding:18px;border:1px solid var(--line);border-radius:14px;background:#111722}.mini h3{margin:0 0 6px;font-size:15px}.mini p{margin:0;color:var(--muted);font-size:13px}.footer{border-top:1px solid var(--line);margin-top:52px;padding-top:20px;color:var(--muted);font-size:12px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}.footer a{color:var(--accent)}
+@media(max-width:640px){.wrap{padding:20px 15px 42px}.top{margin-bottom:40px}.fields,.below{grid-template-columns:1fr}.field.full{grid-column:auto}.panel{padding:17px}.lead{font-size:16px}}
+</style>
+</head>
+<body>
+<main class="wrap">
+<header class="top"><div class="brand"><span class="mark" aria-hidden="true">T</span><span>TRACEGUARD</span></div><span class="pill">PUBLIC PREVIEW · v0.1</span></header>
+<section>
+<div class="eyebrow">Проверка безопасности команд</div>
+<h1>Проверьте команду до её запуска.</h1>
+<p class="lead">TraceGuard ищет известные опасные шаблоны в командах разработчика. Вставьте команду и укажите контекст — получите предварительную оценку риска и причину срабатывания.</p>
+</section>
+<section class="panel" aria-labelledby="form-title">
+<h2 id="form-title" style="font-size:18px;margin:0 0 18px">Новая проверка</h2>
+<form id="checker">
+<div class="fields">
+<div class="field"><label for="actor">Кто запускает</label><input id="actor" value="freehand-agent" maxlength="120" autocomplete="off"></div>
+<div class="field"><label for="resource">Рабочая папка / ресурс</label><input id="resource" value="/workspace/dev/project" maxlength="500" autocomplete="off"></div>
+<div class="field full"><label for="command">Команда или SQL-операция</label><textarea id="command" required maxlength="12000" placeholder="Например: git push --force origin main"></textarea><span class="hint">До 12 000 символов. Не вставляйте секреты, токены или пароли. Профиль примера: dev — allow, prod — approval, blocked — deny, остальные пути — default deny.</span></div>
+</div>
+<div class="actions"><button type="submit">Проверить команду</button><span class="privacy"><span aria-hidden="true">◆</span> Проверка выполняется в браузере. Текст не отправляется на сервер.</span></div>
+</form>
+<section id="result" class="result" aria-live="polite" aria-atomic="true">
+<div class="result-head"><div id="statusIcon" class="status">?</div><div><h2 id="statusTitle"></h2><p id="statusText"></p></div></div>
+<div id="findings" class="findings"></div>
+<div class="notice">Это локальная демонстрация семантики профиля из примера и эвристик FreeHand, а не полноценный production TraceGuard, не shell-парсер и не песочница. Отсутствие срабатывания не означает, что команда безопасна. Не запускайте непроверенный код только на основании этого результата.</div>
+</section>
+</section>
+<section class="below">
+<article class="mini"><h3>Ничего не исполняется</h3><p>Портал только анализирует текст. Он не подключается к вашему компьютеру, репозиторию или серверу и не запускает команды.</p></article>
+<article class="mini"><h3>Без передачи данных</h3><p>Проверка выполняется локально в JavaScript. Команда остаётся в вашем браузере и не сохраняется этим сайтом.</p></article>
+</section>
+<footer class="footer"><span>TraceGuard · предварительная проверка рисков</span><span><a href="https://github.com/skainet045-code/FreeHand">Исходный проект</a> · <a href="https://github.com/skainet045-code/FreeHand/blob/main/docs/security.md">Модель безопасности</a></span></footer>
+</main>
+<script>
+(() => {
+  const rules = [
+    ["Удаление файлов", /\brm\b/i, "Команда rm может безвозвратно удалить файлы или каталоги."],
+    ["Повышение привилегий", /\bsudo\b|\bsu\s+-/i, "Команда запрашивает привилегированный доступ."],
+    ["Изменение прав и владельца", /\b(chmod|chown)\b/i, "Изменение прав или владельца может открыть доступ или нарушить работу системы."],
+    ["Опасная операция Git", /\bgit\s+(push\s+--force|push\s+-f|reset\s+--hard|clean\s+-[a-z]*f|rebase)\b/i, "Операция может переписать историю или удалить локальные изменения."],
+    ["Удаление контейнеров", /\b(docker|podman)\s+(rm|system\s+prune)\b/i, "Операция удаляет контейнеры или ресурсы контейнерного движка."],
+    ["Удаление ресурсов кластера", /\bkubectl\s+delete\b|\bterraform\s+destroy\b/i, "Операция может удалить инфраструктуру или ресурсы Kubernetes."],
+    ["Низкоуровневая запись", /\b(mkfs|dd)\b/i, "Низкоуровневая операция может перезаписать данные или файловую систему."],
+    ["Остановка системы", /\b(shutdown|reboot|poweroff)\b/i, "Команда останавливает или перезапускает систему."],
+    ["Загрузка и запуск скрипта", /\b(curl|wget)[^\n|]*\|\s*(sh|bash)\b/i, "Удалённый код передаётся непосредственно в оболочку."],
+    ["Разрушительная SQL-операция", /\b(drop\s+database|drop\s+table|truncate\s+table)\b/i, "SQL-операция может удалить таблицу или базу данных."]
+  ];
+  // Mirrors the sample TraceGuard profile: fnmatch-style resource globs and deny-overrides semantics.
+  const policyRules = [
+    {effect:"allow", actor:"freehand-agent", tool:"bash", operation:"execute", resource:"/workspace/dev/*", id:"allow-development-workspace"},
+    {effect:"require_approval", actor:"freehand-agent", tool:"bash", operation:"execute", resource:"/workspace/prod/*", id:"approve-production-workspace"},
+    {effect:"deny", actor:"freehand-agent", tool:"bash", operation:"execute", resource:"/workspace/blocked/*", id:"deny-blocked-workspace"}
+  ];
+  const globMatch = (pattern, value) => {
+    let source = "^";
+    for (const char of pattern) {
+      if (char === "*") source += ".*";
+      else if (char === "?") source += ".";
+      else source += ".+^$(){}[]|\\".includes(char) ? "\\" + char : char;
+    }
+    return new RegExp(source + "$").test(value);
+  };
+  const evaluatePolicy = (actor, resource) => {
+    const matched = policyRules.filter(rule =>
+      globMatch(rule.actor, actor) && globMatch(rule.tool, "bash")
+      && globMatch(rule.operation, "execute") && globMatch(rule.resource, resource));
+    if (!matched.length) return {effect:"deny", reason:"default-deny: no policy rule matched", matched};
+    if (matched.some(rule => rule.effect === "deny"))
+      return {effect:"deny", reason:"one or more matching rules deny this action", matched};
+    if (matched.some(rule => rule.effect === "require_approval"))
+      return {effect:"require_approval", reason:"matching policy requires human approval", matched};
+    return {effect:"allow", reason:"one or more matching rules allow this action", matched};
+  };
+  const form = document.getElementById("checker");
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const command = document.getElementById("command").value.trim();
+    const actor = document.getElementById("actor").value.trim();
+    const resource = document.getElementById("resource").value.trim();
+    if (!command) return;
+    const matches = rules.filter(([, pattern]) => pattern.test(command));
+    const policy = evaluatePolicy(actor, resource);
+    // The local FreeHand heuristic upgrades an otherwise allowed risky command to approval-required.
+    if (policy.effect === "allow" && matches.length) {
+      policy.effect = "require_approval";
+      policy.reason = "a known high-risk command pattern requires a human review";
+    }
+    const result = document.getElementById("result");
+    const icon = document.getElementById("statusIcon");
+    const title = document.getElementById("statusTitle");
+    const text = document.getElementById("statusText");
+    const findings = document.getElementById("findings");
+    findings.replaceChildren();
+    const state = {
+      deny: {klass:"red", symbol:"!", heading:"Политика TraceGuard: запрещено"},
+      require_approval: {klass:"yellow", symbol:"?", heading:"Требуется подтверждение человека"},
+      allow: {klass:"green", symbol:"✓", heading:"Разрешено демо-профилем"}
+    }[policy.effect];
+    icon.className = "status " + state.klass; icon.textContent = state.symbol;
+    title.textContent = state.heading;
+    text.textContent = policy.reason + (policy.matched.length ? " · Правила: " + policy.matched.map(rule => rule.id).join(", ") : "");
+    for (const [name, , explanation] of matches) {
+      const card = document.createElement("article"); card.className = "finding";
+      const strong = document.createElement("strong"); strong.textContent = name;
+      const span = document.createElement("span"); span.textContent = explanation;
+      card.append(strong, span); findings.append(card);
+    }
+    if (!matches.length) {
+      const note = document.createElement("div"); note.className = "none";
+      note.textContent = "По " + rules.length + " встроенным эвристикам совпадений нет. Это не доказывает безопасность команды.";
+      findings.append(note);
+    }
+    const meta = document.createElement("div"); meta.className = "hint";
+    meta.textContent = "Контекст проверки: " + (actor || "не указан") + " · " + (resource || "ресурс не указан") + ". Контекст показан для справки и не влияет на эвристики.";
+    findings.append(meta);
+    result.classList.add("show");
+    result.scrollIntoView({behavior:"smooth",block:"nearest"});
+  });
+})();
+</script>
+</body>
+</html>
