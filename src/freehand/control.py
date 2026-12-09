@@ -361,7 +361,9 @@ class Controller:
                 "steer": bool(hasattr(self.agent.provider, "steerable") and self.agent.provider.steerable(self.agent)),
                 "commands": m.get("bash_calls", 0), "items": len(self.agent.items),
                 "undo_off": self.snaps.disabled, "queued": queued,
-                "queued_messages": waiting, "pending": dict(self.pending),\n                "approval": ({k: v for k, v in self.approval_pending.items() if k != "approved"}\n                             if self.approval_pending else None)}
+                "queued_messages": waiting, "pending": dict(self.pending),
+                "approval": ({k: v for k, v in self.approval_pending.items() if k != "approved"}
+                             if self.approval_pending else None)}
 
     def invalidate_suggestion(self, *, persist: bool = True) -> None:
         self.suggestions.cancel()
