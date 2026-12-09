@@ -110,13 +110,27 @@ _DANGEROUS_COMMANDS = (
     re.compile(r"\b(mkfs|dd)\b", re.I),
     re.compile(r"\b(shutdown|reboot|poweroff)\b", re.I),
     re.compile(r"(curl|wget)[^\n|]*\|\s*(sh|bash)\b", re.I),
-    re.compile(r"\b(drop\s+database|drop\s+table|truncate\s+table)\b", re.I),
+    re.compile(r"\b(drop\s+(database|table|schema|index)|truncate\s+table|delete\s+from)\b", re.I),
+    re.compile(r"\b(git\s+(branch\s+-D|checkout\s+--|restore)|find\b[^\n]*\s-delete)\b", re.I),
+    re.compile(r"\b(wipefs|fdisk|parted|lvremove|vgremove|pvremove|shred)\b", re.I),
+    re.compile(r"\b(systemctl\s+(stop|disable|mask)|launchctl\s+unload|killall|pkill)\b", re.I),
+    re.compile(r"\b(aws|az|gcloud)\b[^\n]*(delete|destroy|remove|rm)\b", re.I),
+    re.compile(r"\b(helm\s+uninstall|kubectl\s+(delete|drain))\b", re.I),
 )
 
 
-def _needs_human_approval(command: str) -> bool:
-    """Conservative command-name heuristic, not a shell parser or a security boundary."""
-    return any(pattern.search(command) for pattern in _DANGEROUS_COMMANDS)
+def _needs_human_approval(command: str, extra_patterns: list[str] | None = None) -> bool:
+    """Conservative command heuristic plus trusted, user-configured regexes; never a shell parser."""
+    patterns = list(_DANGEROUS_COMMANDS)
+    if extra_patterns is not None:
+        if (not isinstance(extra_patterns, list) or len(extra_patterns) > 64
+                or any(not isinstance(item, str) or not item or len(item) > 256 for item in extra_patterns)):
+            raise ValueError("traceguard.approval_patterns must be a list of at most 64 non-empty regex strings (256 chars max)")
+        try:
+            patterns.extend(re.compile(item, re.I) for item in extra_patterns)
+        except re.error as exc:
+            raise ValueError(f"invalid traceguard.approval_patterns regex: {exc}") from exc
+    return any(pattern.search(command) for pattern in patterns)
 
 
 def traceguard_check(command: str, cwd: Path, approval_callback: Any = None) -> str | None:
@@ -157,9 +171,10 @@ def traceguard_check(command: str, cwd: Path, approval_callback: Any = None) -> 
         )
         policy = load_policy(policy_path)
         decision = policy.evaluate(request)
+        extra_patterns = settings.get("approval_patterns", [])
 
         # A deny always wins. The heuristic only upgrades an otherwise-allowed action to approval-required.
-        if decision.effect == "allow" and _needs_human_approval(command):
+        if decision.effect == "allow" and _needs_human_approval(command, extra_patterns):
             used = {rule.rule_id for rule in policy.rules}
             rule_id = "freehand-dangerous-command-approval"
             while rule_id in used:
