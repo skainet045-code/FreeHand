@@ -19,7 +19,7 @@ class PublicPortalTests(unittest.TestCase):
         html = PAGE.read_text(encoding="utf-8")
         for marker in ("Удаление файлов", "Повышение привилегий", "Опасная операция Git",
                        "Удаление контейнеров", "Удаление ресурсов кластера",
-                       "Разрушительная SQL-операция"):
+                       "Разрушительная SQL-операция", "approve-production-workspace", "default-deny: no policy rule matched"):
             with self.subTest(marker=marker):
                 self.assertIn(marker, html)
 
