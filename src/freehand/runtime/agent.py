@@ -208,6 +208,9 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "keep_reasoning_items": True,
     "compaction": dict(_compaction.DEFAULTS),
     "workdir": "/app",
+    "execution_backend": "host",
+    "oci_image": "python:3.12",
+    "oci_network": "none",
     "bash_timeout_s": 120,
     "tool_output_max_chars": 40000,
     "image_max_bytes": 4000000,
@@ -734,6 +737,7 @@ class Agent:
         self._cancel = threading.Event()     # set by cancel() from another thread; checked at every step
         self._cancel_lock = threading.Lock() # synchronizes cancel() with _proc / _abort registration
         self._proc: subprocess.Popen | None = None    # the running bash command, so cancel() can kill it
+        self._oci_executor = None
         self._resp: Any = None                         # the open model response, so cancel() can cut it
         self._abort: Callable[[], None] | None = None  # cuts the active network socket even before headers arrive
         self._steer: Any = None                        # while a steerable call runs: sends a message into it
@@ -804,6 +808,8 @@ class Agent:
                 os.killpg(proc.pid, signal.SIGKILL)
             except (ProcessLookupError, PermissionError):
                 pass
+        if self._oci_executor is not None:
+            self._oci_executor.cancel()
         if abort is not None:
             try:
                 abort()
@@ -1515,9 +1521,26 @@ class Agent:
         with open(outfile, "wb") as f:
             f.write(f"$ {cmd}\n".encode())
             f.flush()
-            argv = [shell, "-lc", cmd]
-            p = subprocess.Popen(argv, cwd=cwd, stdout=f, stderr=subprocess.STDOUT,
-                                 stdin=subprocess.DEVNULL, start_new_session=True, env=env)
+            if self.cfg.get("execution_backend", "host") == "oci":
+                try:
+                    if self._oci_executor is None:
+                        from .oci import OCIExecutor
+                        self._oci_executor = OCIExecutor(
+                            workdir=cwd,
+                            image=str(self.cfg.get("oci_image") or "python:3.12"),
+                            network=str(self.cfg.get("oci_network") or "none"),
+                        )
+                    argv = self._oci_executor.command(cmd)
+                    p = subprocess.Popen(argv, stdout=f, stderr=subprocess.STDOUT,
+                                         stdin=subprocess.DEVNULL, start_new_session=True, env=env)
+                except Exception as exc:
+                    return f"bash: OCI isolation unavailable; command was not run: {exc}"
+            elif self.cfg.get("execution_backend", "host") == "host":
+                argv = [shell, "-lc", cmd]
+                p = subprocess.Popen(argv, cwd=cwd, stdout=f, stderr=subprocess.STDOUT,
+                                     stdin=subprocess.DEVNULL, start_new_session=True, env=env)
+            else:
+                return "bash: invalid execution_backend; expected 'host' or 'oci'; nothing was run"
             with self._cancel_lock:
                 self._proc = p
                 cancelled = self._cancel.is_set()
@@ -1526,6 +1549,8 @@ class Agent:
                     os.killpg(p.pid, signal.SIGKILL)
                 except (ProcessLookupError, PermissionError):
                     pass
+                if self._oci_executor is not None:
+                    self._oci_executor.cancel()
             killed = False
             try:
                 rc = p.wait(timeout=timeout)
@@ -1534,6 +1559,8 @@ class Agent:
                     os.killpg(p.pid, signal.SIGKILL)
                 except ProcessLookupError:
                     pass
+                if self._oci_executor is not None:
+                    self._oci_executor.cancel()
                 p.wait()
                 raise
             except subprocess.TimeoutExpired:
@@ -1542,6 +1569,8 @@ class Agent:
                     os.killpg(p.pid, signal.SIGKILL)
                 except ProcessLookupError:
                     pass
+                if self._oci_executor is not None:
+                    self._oci_executor.cancel()
                 rc = p.wait()
             finally:
                 with self._cancel_lock:
