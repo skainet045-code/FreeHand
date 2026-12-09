@@ -284,7 +284,7 @@ class Controller:
         """Resolve exactly the currently displayed approval request; no wildcard or stale approvals."""
         with self.lock:
             pending = self.approval_pending
-            if pending is None or not secrets.compare_digest(str(pending["id"]), str(approval_id)):
+            if (pending is None or not isinstance(approval_id, str) or not approval_id.isascii()\n                    or not secrets.compare_digest(str(pending["id"]), approval_id)):
                 raise ControlError("This approval request is no longer pending.")
             if pending.get("approved") is not None:
                 raise ControlError("This approval request has already been answered.")
