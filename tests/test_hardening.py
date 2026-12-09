@@ -647,3 +647,32 @@ def test_traceguard_gate_fails_closed_when_policy_is_unavailable(tmp_path, monke
 def test_traceguard_gate_is_opt_in(tmp_path, monkeypatch):
     monkeypatch.setattr(hooks.session, "load_settings", lambda: {})
     assert hooks.traceguard_check("echo unchanged", tmp_path) is None
+
+
+def test_traceguard_blocks_model_command_before_shell_starts(tmp_path, monkeypatch):
+    work = tmp_path / "work"
+    work.mkdir()
+    marker = work / "should-not-exist"
+    policy = tmp_path / "policy.json"
+    policy.write_text(json.dumps({
+        "version": "freehand-test",
+        "rules": [{
+            "effect": "deny", "actor": "freehand-agent", "tool": "bash",
+            "operation": "execute", "resource": str(work),
+        }],
+    }))
+    audit = tmp_path / "audit.sqlite3"
+    monkeypatch.setattr(hooks.session, "load_settings", lambda: {
+        "traceguard": {"enabled": True, "policy": str(policy), "audit_db": str(audit)}
+    })
+    srv = FakeResponses([[call("bash", 1, command=f"touch {shlex.quote(str(marker))}")], [say("blocked")]])
+    try:
+        h = make_session(tmp_path, srv.url)
+        agent = runtime.Agent(h)
+        hooks.attach(agent, h, work)
+        assert agent.run() == 0
+    finally:
+        srv.close()
+    assert not marker.exists()
+    outputs = [i["output"] for i in transcript(h) if i.get("type") == "function_call_output"]
+    assert outputs and "TraceGuard blocked" in outputs[0]
