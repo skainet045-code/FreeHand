@@ -205,7 +205,8 @@ class Controller:
         self.closed = False
         self.approval_pending: dict[str, Any] | None = None
         self.approval_event = threading.Event()
-        hooks.attach(self.agent, session_dir, cwd,\n                     approval_callback=self.request_approval if human_approvals else None)
+        hooks.attach(self.agent, session_dir, cwd,
+                     approval_callback=self.request_approval if human_approvals else None)
         resumed = bool(self.agent.start())
         self.fresh = not resumed or not self.agent.items
         self.snaps = Snapshots(session_dir, Path(self.agent.cfg.get("workdir") or cwd))
