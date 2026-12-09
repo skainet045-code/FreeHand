@@ -189,12 +189,9 @@ def traceguard_check(command: str, cwd: Path, approval_callback: Any = None) -> 
                 "reason": decision.reason, "matched_rules": list(decision.matched_rules),
                 "policy_version": decision.policy_version,
             }
+            guard.check(request)  # persist the pending decision before asking the person
             if not callable(approval_callback) or approval_callback(approval) is not True:
-                try:
-                    guard.execute_bound(request, lambda _checked: None)
-                except ApprovalRequired as exc:
-                    return f"TraceGuard approval was not granted: {exc}"
-                return "TraceGuard approval was not granted"
+                return f"TraceGuard approval was not granted: {decision.reason}"
             # The signing key exists only in this process, never in the agent's working tree or config.
             authority = ApprovalAuthority(
                 secrets.token_bytes(32), audit_path.parent / "approval-nonces.sqlite3",
