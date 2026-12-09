@@ -816,13 +816,17 @@ class Controller:
         session._atomic_write_json(self.dir / "messages.json", records)
 
     def interrupt(self) -> None:
+        approval_id = None
         with self.lock:
             if self.approval_pending is not None and self.approval_pending.get("approved") is None:
                 self.approval_pending["approved"] = False
+                approval_id = self.approval_pending["id"]
                 self.approval_event.set()
             shell = None if self.shell_proc is None else list(self.shell_proc)
             if self.shell_cancel is not None:
                 self.shell_cancel.set()
+        if approval_id is not None:
+            self.emit({"type": "approval_resolved", "id": approval_id, "approved": False})
         if shell is not None:
             if shell:
                 inputs.stop_shell(shell[0])
