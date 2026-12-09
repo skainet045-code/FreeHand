@@ -13,7 +13,7 @@ import secrets
 import sqlite3
 import time
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any
 
 from .models import ActionRequest, Decision
 

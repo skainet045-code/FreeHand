@@ -1,7 +1,8 @@
 # Security model
 
-Freehand is a local tool that acts with your permissions. It has no sandbox and no approval prompt: you draw the
-boundary around Freehand, and inside it every decision is the model's.
+Freehand is a local tool that acts with your permissions. It has no built-in sandbox. Human approval is available
+through the optional TraceGuard gate when enabled and attached to an interactive terminal, web or desktop session;
+without that gate, commands run without an approval prompt. You still draw the OS-level boundary around Freehand.
 
 - **Commands run as you.** Every command the model runs can read and write any file your account can, use the
   network, and use your credentials (SSH keys, git, cloud CLIs). Nothing asks first, in the terminal, the browser or a
@@ -65,7 +66,7 @@ It is **off by default**. Enable it in your personal `~/.freehand/config.json`, 
 }
 ```
 
-Example policy (replace the path with the exact absolute working-directory path):
+Example policy (replace each path with the exact absolute working-directory path): The ready-to-copy [least-privilege profile](../examples/traceguard-policy.json) allows a development workspace, requires a human decision for a production workspace, and denies a blocked workspace. TraceGuard uses `fnmatch` patterns against the session working-directory path; rules are not filesystem path containment checks.
 
 ```json
 {
@@ -100,7 +101,7 @@ command in a workspace must be manually approved.
 The approval grant is bound to the exact immutable action request, signed and consumed once. Its signing key is
 created in process memory and is not written to disk; a local SQLite nonce store prevents replay within that store.
 If the policy cannot be read, the audit database cannot be written, or the audit chain is invalid, Freehand fails
-closed and does not start the command. The audit database stores command argument digests, not raw command text.
+closed and does not start the command. The audit database stores command argument digests, not raw command text. Verify the complete chain with `freehand traceguard verify`; export verified metadata (without raw command arguments) using `freehand traceguard export --output audit.jsonl`. Verification returns a non-zero exit status if the chain is invalid.
 
 **Important limits:** the current TraceGuard policy model scopes decisions by actor, tool, operation and working-directory
 resource. It does not inspect shell syntax or individual command arguments. An allow rule for a workspace therefore
