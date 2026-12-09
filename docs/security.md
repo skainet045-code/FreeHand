@@ -92,5 +92,7 @@ argument digests, not raw command text.
 resource. It does not inspect shell syntax or individual command arguments. An allow rule for a workspace therefore
 allows any bash command in that session's working directory; a command can still access paths outside it, spawn
 processes or use the network. The gate is not a sandbox, filesystem boundary, OS permission system or replacement for
-a container/VM. Freehand's own session journal and call trace may still contain the command text. Keep using an OS-level
-container or VM for untrusted code.
+a container/VM. It runs only in sessions whose Freehand host process attaches the lifecycle hooks; a standalone copied
+runtime or another integration path that does not attach those hooks is not covered. Keep the policy and audit files
+outside the model's working directory and protect them with OS permissions. Freehand's own session journal and call
+trace may still contain the command text. Keep using an OS-level container or VM for untrusted code.
