@@ -798,3 +798,66 @@ def test_controller_approval_is_bound_to_pending_request():
     assert [event["type"] for event in events] == ["approval_required", "approval_resolved"]
     with pytest.raises(Exception):
         controller.resolve_approval(pending["id"], True)
+
+
+def test_terminal_approval_waits_for_explicit_operator_command(tmp_path):
+    from types import SimpleNamespace
+    from freehand.ui import Interactive
+
+    class Renderer:
+        def info(self, *_args, **_kwargs):
+            pass
+
+    ui = object.__new__(Interactive)
+    ui.approval_lock = threading.RLock()
+    ui.approval_event = threading.Event()
+    ui.approval_pending = None
+    ui.renderer = Renderer()
+    ui.cwd = tmp_path
+    ui.refresh = lambda: None
+    ui.agent = SimpleNamespace(_cancel=threading.Event())
+    result = []
+    request = {"action_id": "action-terminal", "command": "git push origin main",
+               "resource": str(tmp_path), "reason": "matching policy requires human approval"}
+    worker = threading.Thread(target=lambda: result.append(ui.request_approval(request)))
+    worker.start()
+    deadline = time.monotonic() + 2
+    while ui.approval_pending is None and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert ui.approval_pending is not None
+    assert ui.handle("/approve") is None
+    worker.join(2)
+    assert not worker.is_alive()
+    assert result == [True]
+
+
+def test_terminal_approval_denies_on_timeout_cancel(tmp_path):
+    from types import SimpleNamespace
+    from freehand.ui import Interactive
+
+    class Renderer:
+        def info(self, *_args, **_kwargs):
+            pass
+
+    ui = object.__new__(Interactive)
+    ui.approval_lock = threading.RLock()
+    ui.approval_event = threading.Event()
+    ui.approval_pending = None
+    ui.renderer = Renderer()
+    ui.cwd = tmp_path
+    ui.refresh = lambda: None
+    cancel = threading.Event()
+    ui.agent = SimpleNamespace(_cancel=cancel)
+    result = []
+    worker = threading.Thread(target=lambda: result.append(ui.request_approval({
+        "action_id": "action-terminal-denied", "command": "rm -rf build",
+        "resource": str(tmp_path), "reason": "dangerous command",
+    })))
+    worker.start()
+    deadline = time.monotonic() + 2
+    while ui.approval_pending is None and time.monotonic() < deadline:
+        time.sleep(0.01)
+    cancel.set()
+    worker.join(2)
+    assert not worker.is_alive()
+    assert result == [False]
