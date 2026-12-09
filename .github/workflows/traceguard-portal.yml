@@ -33,7 +33,7 @@ jobs:
         with:
           node-version: "22"
       - name: Test portal content
-        run: python -m unittest tests/test_public_portal.py
+        run: python tests/test_public_portal.py
       - name: Check embedded JavaScript syntax
         run: |
           python - <<'PY'
