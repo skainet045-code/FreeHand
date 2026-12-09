@@ -90,7 +90,7 @@ const view = {
   editing: null, popupItems: [], popupAt: 0, popupPick: null, drawer: null,
   userMessages: new Set(), sending: false, diag: [], sent: [], files: [], commands: [], projectsShown: 0,
   busyIds: null, changes: null, retry: null, retryTimer: null, callNodes: new Set(), assetTicket: "",
-  assetTimer: null, approvalDialog: null,
+  assetTimer: null, approvalDialog: null, approvalResolved: new Set(),
 };
 // What only this browser needs to remember (which projects are folded): gone in a private window, and that is fine.
 const recall = (key, fallback) => {
@@ -693,6 +693,10 @@ function showApproval(approval) {
   }
   void confirmDialog("Approve this command?", "The command is paused. Approval applies to this exact command once; denial leaves it unexecuted.",
                      "Approve once", { danger: true, extra: details }).then(async (answer) => {
+    if (view.approvalResolved.has(approval.id)) {
+      if (view.approvalDialog === approval.id) view.approvalDialog = null;
+      return;
+    }
     try {
       await api(`/api/sessions/${approvalSession}/approval`, { id: approval.id, approved: answer === true });
     } catch (err) {
@@ -1673,9 +1677,13 @@ function showEvent(ev) {
       if (!view.replaying) showApproval(ev.approval);
       break;
     case "approval_resolved":
+      view.approvalResolved.add(ev.id);
+      if (view.approvalDialog === ev.id && dialogResolve) dialogResolve(null);
       if (ev.approved === false) toast("Command denied; it was not run.");
       break;
     case "approval_expired":
+      view.approvalResolved.add(ev.id);
+      if (view.approvalDialog === ev.id && dialogResolve) dialogResolve(null);
       toast("Approval expired; the command was not run.");
       break;
     case "hello":
