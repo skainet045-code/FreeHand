@@ -200,7 +200,9 @@ class Controller:
         self.agent.log_to_stderr = False
         self.agent.observer = self.observe
         self.agent.steerable = True                # someone types here: a message can steer a running response
-        hooks.attach(self.agent, session_dir, cwd)
+        self.approval_pending: dict[str, Any] | None = None
+        self.approval_event = threading.Event()
+        hooks.attach(self.agent, session_dir, cwd, approval_callback=self.request_approval)
         resumed = bool(self.agent.start())
         self.fresh = not resumed or not self.agent.items
         self.snaps = Snapshots(session_dir, Path(self.agent.cfg.get("workdir") or cwd))
@@ -243,6 +245,50 @@ class Controller:
         self.suggestion_turn = (marker.get("turn_id") if isinstance(marker, dict)
                                 and marker.get("outcome") in ("replied", "done") else None)
         threading.Thread(target=self.watch, name="freehand-watch", daemon=True).start()
+
+    def request_approval(self, approval: dict[str, Any]) -> bool:
+        """Pause the model's bash call until this session's interface approves or denies it."""
+        with self.lock:
+            if self.closed or self.approval_pending is not None:
+                return False
+            pending = {
+                "id": uuid.uuid4().hex,
+                "command": str(approval.get("command") or "")[:12000],
+                "actor": str(approval.get("actor") or ""),
+                "tool": str(approval.get("tool") or "bash"),
+                "operation": str(approval.get("operation") or "execute"),
+                "resource": str(approval.get("resource") or ""),
+                "reason": str(approval.get("reason") or ""),
+                "matched_rules": list(approval.get("matched_rules") or []),
+                "policy_version": str(approval.get("policy_version") or ""),
+                "approved": None,
+            }
+            self.approval_pending = pending
+            self.approval_event.clear()
+        self.emit({"type": "approval_required", "approval": {k: v for k, v in pending.items() if k != "approved"}})
+        if not self.approval_event.wait(300):
+            with self.lock:
+                if self.approval_pending is pending:
+                    self.approval_pending = None
+            self.emit({"type": "approval_expired", "id": pending["id"]})
+            return False
+        with self.lock:
+            result = self.approval_pending.get("approved") if self.approval_pending is pending else False
+            if self.approval_pending is pending:
+                self.approval_pending = None
+        return result is True
+
+    def resolve_approval(self, approval_id: str, approved: bool) -> None:
+        """Resolve exactly the currently displayed approval request; no wildcard or stale approvals."""
+        with self.lock:
+            pending = self.approval_pending
+            if pending is None or not secrets.compare_digest(str(pending["id"]), str(approval_id)):
+                raise ControlError("This approval request is no longer pending.")
+            if pending.get("approved") is not None:
+                raise ControlError("This approval request has already been answered.")
+            pending["approved"] = bool(approved)
+            self.approval_event.set()
+        self.emit({"type": "approval_resolved", "id": approval_id, "approved": bool(approved)})
 
     # ---- what listeners get --------------------------------------------------------------------------------------- #
     def emit(self, event: dict[str, Any]) -> None:
@@ -314,7 +360,7 @@ class Controller:
                 "steer": bool(hasattr(self.agent.provider, "steerable") and self.agent.provider.steerable(self.agent)),
                 "commands": m.get("bash_calls", 0), "items": len(self.agent.items),
                 "undo_off": self.snaps.disabled, "queued": queued,
-                "queued_messages": waiting, "pending": dict(self.pending)}
+                "queued_messages": waiting, "pending": dict(self.pending),\n                "approval": ({k: v for k, v in self.approval_pending.items() if k != "approved"}\n                             if self.approval_pending else None)}
 
     def invalidate_suggestion(self, *, persist: bool = True) -> None:
         self.suggestions.cancel()
@@ -770,6 +816,9 @@ class Controller:
 
     def interrupt(self) -> None:
         with self.lock:
+            if self.approval_pending is not None and self.approval_pending.get("approved") is None:
+                self.approval_pending["approved"] = False
+                self.approval_event.set()
             shell = None if self.shell_proc is None else list(self.shell_proc)
             if self.shell_cancel is not None:
                 self.shell_cancel.set()
