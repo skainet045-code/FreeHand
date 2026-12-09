@@ -101,16 +101,16 @@ def run_event(event: str, payload: dict[str, Any], cwd: Path | None = None, *, b
 
 
 _DANGEROUS_COMMANDS = (
-    re.compile(r"\\brm\\b", re.I),
-    re.compile(r"\\bsudo\\b|\\bsu\\s+-", re.I),
-    re.compile(r"\\b(chmod|chown)\\b", re.I),
-    re.compile(r"\\bgit\\s+(push|reset|clean|rebase)\\b", re.I),
-    re.compile(r"\\b(docker|podman)\\s+(rm|system\\s+prune)\\b", re.I),
-    re.compile(r"\\bkubectl\\s+delete\\b|\\bterraform\\s+destroy\\b", re.I),
-    re.compile(r"\\b(mkfs|dd)\\b", re.I),
-    re.compile(r"\\b(shutdown|reboot|poweroff)\\b", re.I),
-    re.compile(r"(curl|wget)[^\\n|]*\\|\\s*(sh|bash)\\b", re.I),
-    re.compile(r"\\b(drop\\s+database|drop\\s+table|truncate\\s+table)\\b", re.I),
+    re.compile(r"\brm\b", re.I),
+    re.compile(r"\bsudo\b|\bsu\s+-", re.I),
+    re.compile(r"\b(chmod|chown)\b", re.I),
+    re.compile(r"\bgit\s+(push|reset|clean|rebase)\b", re.I),
+    re.compile(r"\b(docker|podman)\s+(rm|system\s+prune)\b", re.I),
+    re.compile(r"\bkubectl\s+delete\b|\bterraform\s+destroy\b", re.I),
+    re.compile(r"\b(mkfs|dd)\b", re.I),
+    re.compile(r"\b(shutdown|reboot|poweroff)\b", re.I),
+    re.compile(r"(curl|wget)[^\n|]*\|\s*(sh|bash)\b", re.I),
+    re.compile(r"\b(drop\s+database|drop\s+table|truncate\s+table)\b", re.I),
 )
 
 
