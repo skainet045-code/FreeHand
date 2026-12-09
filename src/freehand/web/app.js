@@ -1678,7 +1678,7 @@ function showEvent(ev) {
       break;
     case "approval_resolved":
       view.approvalResolved.add(ev.id);
-      if (view.approvalDialog === ev.id && dialogResolve) dialogResolve(null);
+      if (view.approvalDialog === ev.id && document.querySelector("dialog[open] .approval-details") && dialogResolve) dialogResolve(null);
       if (ev.approved === false) toast("Command denied; it was not run.");
       break;
     case "approval_expired":
