@@ -5,13 +5,14 @@ This directory contains a static, privacy-first preview of TraceGuard's command-
 ## What it does
 
 - Accepts a command or SQL statement as text.
-- Runs a small, explicit set of regular-expression heuristics in the visitor's browser.
-- Shows which known risky patterns matched and why.
+- Simulates the sample TraceGuard profile in the visitor's browser (allow `/workspace/dev/*`, require approval for `/workspace/prod/*`, deny `/workspace/blocked/*`, default deny elsewhere).
+- Applies a small, explicit set of FreeHand regular-expression heuristics; known risky commands upgrade an otherwise allowed decision to approval-required.
+- Shows the policy outcome, matched rule IDs, and any risky patterns.
 - Does not execute commands, upload input, set cookies, or persist submissions.
 
 ## Important limits
 
-This is **not** the full TraceGuard policy engine. It does not load policy files, authenticate users, create server-side reports, or execute commands in an isolated environment. The actor and resource fields are informational only and do not affect the result. A no-match result is not an allow decision: regular expressions are not a shell parser and can miss aliases, scripts, obfuscation, indirect execution, and other dangerous behavior.
+This is **not** the full TraceGuard policy engine. It does not load policy files, authenticate users, create server-side reports, or execute commands in an isolated environment. The actor and resource fields are used only by the local demo policy simulator; the tool and operation are fixed to `bash` / `execute`. The demo profile is not a user's own policy and must not be used to authorize production work. Regular expressions are not a shell parser and can miss aliases, scripts, obfuscation, indirect execution, and other dangerous behavior. An `allow` result is only the result of this sample profile, not a guarantee of safety.
 
 The page is a demonstration and educational pre-check only. Do not rely on it as a production security control.
 
