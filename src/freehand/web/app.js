@@ -679,6 +679,7 @@ function askText(title, text, value = "", { secret = false, action = "OK" } = {}
 function showApproval(approval) {
   if (!approval || typeof approval.id !== "string" || !approval.id || view.approvalDialog === approval.id) return;
   view.approvalDialog = approval.id;
+  const approvalSession = view.session;
   const details = el("div", "approval-details");
   details.append(el("p", "", `${approval.actor || "FreeHand agent"} wants to run ${approval.tool || "bash"} / ${approval.operation || "execute"} in:`));
   const resource = el("code", "approval-resource", approval.resource || "unknown working directory");
@@ -693,7 +694,7 @@ function showApproval(approval) {
   void confirmDialog("Approve this command?", "The command is paused. Approval applies to this exact command once; denial leaves it unexecuted.",
                      "Approve once", { danger: true, extra: details }).then(async (answer) => {
     try {
-      await api(at("approval"), { id: approval.id, approved: answer === true });
+      await api(`/api/sessions/${approvalSession}/approval`, { id: approval.id, approved: answer === true });
     } catch (err) {
       if (err?.httpStatus !== 409) toast(err.message || "Could not submit the approval decision.");
     } finally {
