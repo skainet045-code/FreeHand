@@ -195,7 +195,7 @@ said_item = ui.said_item
 
 
 class Controller:
-    def __init__(self, session_dir: Path, cwd: Path) -> None:
+    def __init__(self, session_dir: Path, cwd: Path, *, human_approvals: bool = True) -> None:
         self.dir, self.cwd = session_dir, cwd
         self.agent = Agent(session_dir)
         self.agent.log_to_stderr = False
@@ -203,7 +203,7 @@ class Controller:
         self.agent.steerable = True                # someone types here: a message can steer a running response
         self.approval_pending: dict[str, Any] | None = None
         self.approval_event = threading.Event()
-        hooks.attach(self.agent, session_dir, cwd, approval_callback=self.request_approval)
+        hooks.attach(self.agent, session_dir, cwd,\n                     approval_callback=self.request_approval if human_approvals else None)
         resumed = bool(self.agent.start())
         self.fresh = not resumed or not self.agent.items
         self.snaps = Snapshots(session_dir, Path(self.agent.cfg.get("workdir") or cwd))
