@@ -124,8 +124,9 @@ Sign in from the app, or with `freehand login`. More in [desktop/README.md](desk
 
 Freehand includes the dependency-free TraceGuard policy core. When enabled in your personal configuration, it checks
 actor, bash tool, operation and working directory before each model-issued command, and records decisions in a local
-hash-linked SQLite audit log. It is disabled by default and fails closed on policy or audit errors. This is a
-workspace-level policy gate, **not a sandbox**: it does not inspect shell syntax or replace OS isolation. See the
+hash-linked SQLite audit log. It is disabled by default and fails closed on policy or audit errors in sessions that attach Freehand's lifecycle hooks.
+Standalone runtime launches that do not attach those hooks are not covered. This is a workspace-level policy gate,
+**not a sandbox**: it does not inspect shell syntax or replace OS isolation. See the
 [TraceGuard setup and limitations](docs/security.md#traceguard-integration).
 
 ## The idea
