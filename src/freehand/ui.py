@@ -1326,7 +1326,7 @@ class Interactive:
             if self.approval_pending is pending:
                 self.approval_pending = None
         self.renderer.info(Text("Command approved once." if approved else "Command denied; not run.",
-                                style="success" if approved else "warn"))
+                                style="green" if approved else "warn"))
         return approved
 
     def resolve_approval(self, approved: bool) -> None:
