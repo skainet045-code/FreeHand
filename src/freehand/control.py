@@ -201,6 +201,8 @@ class Controller:
         self.agent.log_to_stderr = False
         self.agent.observer = self.observe
         self.agent.steerable = True                # someone types here: a message can steer a running response
+        self.lock = threading.RLock()
+        self.closed = False
         self.approval_pending: dict[str, Any] | None = None
         self.approval_event = threading.Event()
         hooks.attach(self.agent, session_dir, cwd,\n                     approval_callback=self.request_approval if human_approvals else None)
@@ -208,7 +210,6 @@ class Controller:
         self.fresh = not resumed or not self.agent.items
         self.snaps = Snapshots(session_dir, Path(self.agent.cfg.get("workdir") or cwd))
         self.listeners: list[Callable[[dict[str, Any]], Any]] = []
-        self.lock = threading.RLock()
         self.busy = False
         self.stopping = False
         self._interrupted_event: dict[str, Any] | None = None
@@ -235,7 +236,6 @@ class Controller:
         self.elsewhere = self.locked_elsewhere()
         self.elsewhere_since: float | None = None
         self.journal_size = self._journal_size()          # how much of the journal this process has accounted for
-        self.closed = False
         self.mcp_names: list[str] | None = None
         self.mcp_refresh: str | None = None
         self.suggestions = Suggestions(self.dir / ".state" / "suggestion.json", self.publish_suggestion)
