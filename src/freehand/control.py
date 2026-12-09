@@ -254,7 +254,7 @@ class Controller:
                 return False
             pending = {
                 "id": uuid.uuid4().hex,
-                "command": str(approval.get("command") or "")[:12000],
+                "command": str(approval.get("command") or ""),
                 "actor": str(approval.get("actor") or ""),
                 "tool": str(approval.get("tool") or "bash"),
                 "operation": str(approval.get("operation") or "execute"),
